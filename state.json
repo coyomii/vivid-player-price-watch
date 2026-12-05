@@ -6,11 +6,11 @@
     "title": "Vivid Player - HDR视频播放器",
     "market": "CN",
     "currency": "CNY",
-    "price": "20.0",
+    "price": "25.0",
     "regular": "25.0",
-    "checked_at": "2026-12-05T02:27:47.472677+00:00",
-    "availability_id": "B1DHGB3VJ394",
-    "expires_at": "2026-12-05T10:00:00+00:00"
+    "checked_at": "2026-12-05T12:33:09.484229+00:00",
+    "availability_id": "9Q71QW9G7PPM",
+    "expires_at": "9998-12-30T00:00:00+00:00"
   },
   "sale_active": false,
   "last_alert_price": null,
@@ -314,6 +314,11 @@
     {
       "checked_at": "2026-12-05T02:27:47.472677+00:00",
       "price": "20.0",
+      "regular": "25.0"
+    },
+    {
+      "checked_at": "2026-12-05T12:33:09.484229+00:00",
+      "price": "25.0",
       "regular": "25.0"
     }
   ]
