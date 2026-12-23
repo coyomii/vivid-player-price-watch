@@ -8,8 +8,8 @@
     "currency": "CNY",
     "price": "22.5",
     "regular": "25.0",
-    "checked_at": "2026-12-22T10:42:59.509244+00:00",
-    "availability_id": "9Q5Z4QHQMD0T",
+    "checked_at": "2026-12-23T00:30:52.868111+00:00",
+    "availability_id": "9R2ZXVMDX3MN",
     "expires_at": "2027-01-07T09:00:00+00:00"
   },
   "sale_active": false,
@@ -488,6 +488,11 @@
     },
     {
       "checked_at": "2026-12-22T10:42:59.509244+00:00",
+      "price": "22.5",
+      "regular": "25.0"
+    },
+    {
+      "checked_at": "2026-12-23T00:30:52.868111+00:00",
       "price": "22.5",
       "regular": "25.0"
     }
