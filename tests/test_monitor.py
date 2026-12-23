@@ -268,6 +268,33 @@ class DecisionTests(unittest.TestCase):
 
 
 class GitHubTests(unittest.TestCase):
+    def test_price_csv_create_append_and_repair(self):
+        client = GitHub("coyomii/example")
+        client.api = Mock(return_value=None)
+        client.record_prices([], quote("22.5"))
+        body = client.api.call_args.args[2]
+        self.assertNotIn("sha", body)
+        self.assertEqual(body["branch"], "main")
+        first = "时间,价格\n2026-11-05 08:00:00,22.50\n"
+        self.assertEqual(base64.b64decode(body["content"]).decode("utf-8-sig"), first)
+        client.api.return_value = {"sha": "old", "content": body["content"]}
+        history = [quote("22.5").as_dict(), {"checked_at": "2026-11-05T00:00:01Z", "price": "0"}]
+        client.record_prices(history, quote("22.5"))
+        body = client.api.call_args.args[2]
+        self.assertEqual(body["sha"], "old")
+        self.assertEqual(
+            base64.b64decode(body["content"]).decode("utf-8-sig"),
+            first + "2026-11-05 08:00:01,0.00\n2026-11-05 08:00:00,22.50\n",
+        )
+
+    def test_invalid_csv_is_not_overwritten(self):
+        client = GitHub("coyomii/example")
+        client.api = Mock(return_value={"content": "", "sha": "old"})
+        with self.assertRaises(GitHubError):
+            client.record_prices([], quote())
+        client.api.assert_called_once()
+
+
     @patch("monitor.subprocess.run")
     def test_uses_gh_cli_without_shell_or_token_on_command_line(self, run):
         run.return_value = Mock(returncode=0, stdout='{"number": 3}', stderr="")
@@ -422,7 +449,16 @@ class RunTests(unittest.TestCase):
         backend = self.backend()
         run_monitor(config(), backend, fetch=lambda _: quote())
         backend.save_state.assert_called_once()
+        backend.record_prices.assert_called_once()
         backend.create_issue.assert_not_called()
+
+    def test_csv_failure_does_not_block_alert(self):
+        backend = self.backend()
+        backend.record_prices.side_effect = GitHubError("write failed")
+        with self.assertRaisesRegex(GitHubError, "prices.csv"):
+            run_monitor(config(), backend, fetch=lambda _: quote("15"))
+        backend.create_issue.assert_called_once()
+        backend.save_state.assert_called_once()
 
     def test_discount_creates_assigned_issue(self):
         backend = self.backend()

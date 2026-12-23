@@ -320,6 +320,34 @@ class GitHub:
             body["sha"] = sha
         self.api(f"{self.base}/contents/state.json", "PUT", body)
 
+    def record_prices(self, history: list[dict[str, Any]], quote: Quote) -> None:
+        endpoint = f"{self.base}/contents/prices.csv"
+        current = self.api(f"{endpoint}?ref=main", missing_ok=True)
+        header = "时间,价格"
+        lines = [header]
+        if current is not None:
+            lines = base64.b64decode(current["content"]).decode("utf-8-sig").splitlines()
+            if not lines or lines[0] != header:
+                raise GitHubError("prices.csv 表头异常，停止写入以保护历史记录")
+
+        # Backfill missed writes from the rolling state without trimming older CSV rows.
+        known = set(lines[1:])
+        for entry in history:
+            row = price_row(parse_date(entry["checked_at"]), money(entry["price"]))
+            if row not in known:
+                lines.append(row)
+                known.add(row)
+        lines.append(price_row(quote.checked_at, quote.price))
+        content = ("\n".join(lines) + "\n").encode("utf-8-sig")
+        body = {
+            "message": f"chore: record Vivid Player price {quote.price:.2f} CNY",
+            "branch": "main",
+            "content": base64.b64encode(content).decode("ascii"),
+        }
+        if current is not None:
+            body["sha"] = current["sha"]
+        self.api(endpoint, "PUT", body)
+
     def find_issue(self, marker: str, *, open_only: bool = False) -> dict[str, Any] | None:
         page = 1
         status = "open" if open_only else "all"
@@ -347,6 +375,11 @@ class GitHub:
             "PATCH",
             {"state": "closed", "state_reason": "completed"},
         )
+
+
+def price_row(checked_at: datetime, price: Decimal) -> str:
+    local = checked_at.astimezone(timezone(timedelta(hours=8)))
+    return f"{local:%Y-%m-%d %H:%M:%S},{price:.2f}"
 
 
 def china_time(value: datetime) -> str:
@@ -418,6 +451,12 @@ def run_monitor(
 ) -> tuple[Quote, bool]:
     state, sha = github.load_state(config)
     quote = fetch(config)
+    csv_error = None
+    try:
+        github.record_prices(state.get("history", []), quote)
+    except (GitHubError, ValueError, KeyError, TypeError, PriceError) as exc:
+        # A CSV failure must not suppress a deal notification.
+        csv_error = exc
     state = recover_alerts(state, github, config)
     updated, alert = decide(state, quote, config)
     if alert:
@@ -445,6 +484,8 @@ def run_monitor(
             config.notify_user,
         )
     github.save_state(config, updated, sha)
+    if csv_error is not None:
+        raise GitHubError(f"价格已检查，但 prices.csv 更新失败：{csv_error}") from csv_error
     return quote, alert
 
 
